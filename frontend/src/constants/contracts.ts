@@ -55,6 +55,7 @@ export const SHARIAH_YIELD_VAULT_ABI = [
       { name: "poolFee", type: "uint24", internalType: "uint24" },
       { name: "amountIn", type: "uint256", internalType: "uint256" },
       { name: "amountOutMin", type: "uint256", internalType: "uint256" },
+      { name: "deadline", type: "uint256", internalType: "uint256" },
     ],
     outputs: [
       { name: "amountOut", type: "uint256", internalType: "uint256" },
@@ -68,6 +69,47 @@ export const SHARIAH_YIELD_VAULT_ABI = [
     inputs: [{ name: "asset", type: "address", internalType: "address" }],
     outputs: [],
     stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
+    name: "keeper",
+    inputs: [],
+    outputs: [{ name: "", type: "address", internalType: "address" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "compoundCooldown",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "lastCompoundTimestamp",
+    inputs: [{ name: "asset", type: "address", internalType: "address" }],
+    outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "convertToShares",
+    inputs: [
+      { name: "asset", type: "address", internalType: "address" },
+      { name: "assets", type: "uint256", internalType: "uint256" },
+    ],
+    outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "convertToAssets",
+    inputs: [
+      { name: "asset", type: "address", internalType: "address" },
+      { name: "shares", type: "uint256", internalType: "uint256" },
+    ],
+    outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
+    stateMutability: "view",
   },
   {
     type: "function",
@@ -132,11 +174,59 @@ export const SHARIAH_YIELD_VAULT_ABI = [
     ],
     anonymous: false,
   },
+  {
+    type: "event",
+    name: "TradingFeesCompounded",
+    inputs: [
+      { name: "asset", type: "address", indexed: true },
+      { name: "feesHarvested", type: "uint256", indexed: false },
+      { name: "newTotalAssets", type: "uint256", indexed: false },
+    ],
+    anonymous: false,
+  },
+  {
+    type: "event",
+    name: "VaultAssetConfigured",
+    inputs: [
+      { name: "asset", type: "address", indexed: true },
+      { name: "isSupported", type: "bool", indexed: false },
+    ],
+    anonymous: false,
+  },
+  {
+    type: "event",
+    name: "KeeperUpdated",
+    inputs: [
+      { name: "previousKeeper", type: "address", indexed: true },
+      { name: "newKeeper", type: "address", indexed: true },
+    ],
+    anonymous: false,
+  },
+  {
+    type: "event",
+    name: "CompoundCooldownUpdated",
+    inputs: [
+      { name: "previousCooldown", type: "uint256", indexed: false },
+      { name: "newCooldown", type: "uint256", indexed: false },
+    ],
+    anonymous: false,
+  },
+  {
+    type: "event",
+    name: "EmergencyTokenRescued",
+    inputs: [
+      { name: "token", type: "address", indexed: true },
+      { name: "recipient", type: "address", indexed: true },
+      { name: "amount", type: "uint256", indexed: false },
+    ],
+    anonymous: false,
+  },
 ] as const;
 
 export const HALAL_ASSET_REGISTRY_ABI = parseAbi([
   "function isHalal(address asset) external view returns (bool)",
   "function getAssetMetadata(address asset) external view returns ((bool isHalal, string symbol, string fatwaReference, uint256 approvalTimestamp))",
+  "function getScreeningStatus(address asset) external view returns (uint8)",
 ]);
 
 export const ERC20_ABI = parseAbi([

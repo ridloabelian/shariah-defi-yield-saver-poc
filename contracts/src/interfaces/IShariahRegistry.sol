@@ -20,14 +20,11 @@ interface IShariahRegistry {
         uint256 approvalTimestamp;
     }
 
-    event AssetScreened(
-        address indexed asset,
-        string symbol,
-        bool isHalal,
-        string fatwaReference
-    );
+    event AssetScreened(address indexed asset, string symbol, bool isHalal, string fatwaReference);
 
     function isHalal(address asset) external view returns (bool);
 
     function getAssetMetadata(address asset) external view returns (AssetMetadata memory);
+
+    function getScreeningStatus(address asset) external view returns (ScreeningStatus);
 }

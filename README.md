@@ -5,7 +5,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16.4-black.svg)](https://nextjs.org/)
 [![Viem](https://img.shields.io/badge/Viem-2.21-purple.svg)](https://viem.sh/)
 [![Shariah Compliance](https://img.shields.io/badge/Shariah_Compliant-AAOIFI_%26_DSN--MUI-emerald.svg)](https://aaoifi.com/)
-[![Tests](https://img.shields.io/badge/Foundry_Tests-20%2F20_Passed-brightgreen.svg)](https://github.com/ridloabelian/shariah-defi-yield-saver-poc)
+[![Tests](https://img.shields.io/badge/Foundry_Tests-37%2F37_Passed-brightgreen.svg)](https://github.com/ridloabelian/shariah-defi-yield-saver-poc)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 **BarakahVault** is an institutional-grade, **100% Shariah-Compliant Decentralized Finance (DeFi) Yield Vault** proof-of-concept. Developed using **Foundry** (Solidity 0.8.24) and **Next.js 16 + TypeScript + Tailwind CSS + Wagmi/Viem**, it demonstrates how blockchain yield aggregation can be engineered completely free of **Riba (interest/usury)**, **Gharar (excessive uncertainty)**, and **Maysir (gambling/speculative debt)**.
@@ -96,7 +96,7 @@ Every asset deposited or swapped must pass on-chain screening. Interest-bearing 
 - **Security & Standards**: OpenZeppelin Contracts v5.0.2 (`SafeERC20`, `Ownable`, `ReentrancyGuard`, `Pausable`)
 - **Shariah Governance**: `HalalAssetRegistry` (On-Chain Screening & Fatwa Metadata)
 - **DEX Integration**: Uniswap V3 (`ISwapRouter`)
-- **Unit & Fuzz Testing**: 20 comprehensive tests with 100% pass rate
+- **Unit & Fuzz Testing**: 37 comprehensive unit & fuzz tests with 100% pass rate
 
 ### Frontend (Next.js & Web3)
 - **Framework**: Next.js 16 (App Router, Turbopack, React 19)
@@ -109,43 +109,59 @@ Every asset deposited or swapped must pass on-chain screening. Interest-bearing 
 
 ## 🔒 Security Architecture & Gas Optimizations
 
-1. **Checks-Effects-Interactions (CEI)**: Internal state updates (`userShares`, `totalShares`, `userPrincipal`) precede any external contract interactions.
-2. **Reentrancy Protection**: Protected by OpenZeppelin's `nonReentrant` on all external state-changing functions.
-3. **Ceiling Division on Share Burning**:
-   $$\text{sharesBurned} = \left\lceil \frac{\text{amount} \times \text{totalShares}}{\text{totalVaultAssets}} \right\rceil$$
-   Protects existing partners against dilution and dust extraction.
-4. **Gas-Optimized Custom Errors**: Custom errors (`TokenNotShariahCompliant`, `ZeroAmount`, `InsufficientPartnerBalance`, `SlippageExceeded`) reduce deployment bytecode and execution gas.
-5. **Immutable Strategy Bindings**: Contract addresses (`shariahRegistry`, `swapRouter`, `liquidityManager`) are immutable to eliminate runtime SLOAD operations.
+1. **Checks-Effects-Interactions (CEI) & Reentrancy Guard**: State accounting (`totalShares`, `userShares`, `userPrincipal`) updates before external strategy calls, and all state-changing entry points are guarded by OpenZeppelin's `nonReentrant`.
+2. **Inflation Attack Mitigation (Virtual Offsets)**: Uses OpenZeppelin-style virtual offsets (`VIRTUAL_SHARES = 1e3`, `VIRTUAL_ASSETS = 1`) via `Math.mulDiv` and reverts with `ZeroShares()` if a deposit would mint zero shares.
+3. **Ceiling Division, Proportional Cost-Basis & Safe Exit**: Uses ceiling rounding (`Math.Rounding.Ceil`) on share burning and proportional principal reduction; `withdraw()` and `withdrawAll()` remain accessible even if an asset is delisted, while `emergencyTokenRescue()` protects all assets with `totalShares[token] > 0`.
+4. **MEV Deadline & Balance-Delta Slippage Protection**: `swapAndDeposit()` enforces a user-supplied `deadline` (`DeadlineExpired`) and validates actual `tokenOut` balance deltas against `amountOutMin`, resetting residual router approvals afterward.
+5. **Keeper-Gated Fee Compounding**: `compoundTradingFees()` is restricted to `keeper` or `owner` (`UnauthorizedKeeper`) with a configurable per-asset cooldown (`6 hours` default, capped at `MAX_COMPOUND_COOLDOWN = 7 days`) to mitigate JIT fee sniping.
+6. **O(1) Asset List Management & Gas Optimizations**: Uses 1-based index swap-and-pop removal on `vaultAssetsList` to prevent stale/duplicate entries, custom errors (`TokenNotShariahCompliant`, `ZeroAmount`, `DeadlineExpired`, `ZeroShares`, etc.), and immutable dependency bindings (`shariahRegistry`, `swapRouter`, `liquidityManager`).
 
 ---
 
 ## 🧪 Comprehensive Foundry Test Suite
 
-All 20 test cases pass with high branch coverage:
+All 37 unit and fuzz test cases pass:
 
 ```bash
-Ran 20 tests for test/ShariahYieldVault.t.sol:ShariahYieldVaultTest
-[PASS] testFuzz_DepositAndWithdraw(uint256) (runs: 256, μ: 318850, ~: 318990)
-[PASS] test_CompoundTradingFees() (gas: 268954)
-[PASS] test_DepositMultiplePartners() (gas: 369378)
-[PASS] test_EmergencyTokenRescue() (gas: 81242)
-[PASS] test_InitialState() (gas: 42682)
-[PASS] test_MusyarakahDeposit_Success() (gas: 251831)
-[PASS] test_PartialWithdrawal() (gas: 283474)
-[PASS] test_PauseBlocksDeposits() (gas: 300384)
-[PASS] test_RevertIf_ConstructorZeroAddress() (gas: 10704)
-[PASS] test_RevertIf_DepositNonHalalToken() (gas: 167502)
-[PASS] test_RevertIf_DepositZeroAmount() (gas: 49972)
-[PASS] test_RevertIf_NonOwnerConfiguresRegistry() (gas: 39046)
-[PASS] test_RevertIf_RescueActiveLiquidity() (gas: 211805)
-[PASS] test_RevertIf_SwapIdenticalTokens() (gas: 43158)
-[PASS] test_RevertIf_SwapNonHalalToken() (gas: 170536)
-[PASS] test_RevertIf_WithdrawExceedsBalance() (gas: 225569)
-[PASS] test_ShariahRegistryScreening() (gas: 29481)
-[PASS] test_ShariahSpotSwapAndDeposit_Success() (gas: 335867)
-[PASS] test_TradingFeeAccrualAndProRataDistribution() (gas: 640920)
-[PASS] test_WithdrawAll_Success() (gas: 257427)
-Suite result: ok. 20 passed; 0 failed; 0 skipped
+Ran 37 tests for test/ShariahYieldVault.t.sol:ShariahYieldVaultTest
+[PASS] testFuzz_DepositAndWithdraw(uint256) (runs: 256, μ: 330012, ~: 330187)
+[PASS] testFuzz_InflationAttackAlwaysUnprofitable(uint256,uint256) (runs: 256, μ: 707097, ~: 719190)
+[PASS] testFuzz_MultiPartnerDepositFeeAndWithdraw(uint256,uint256,uint256) (runs: 256, μ: 697476, ~: 698780)
+[PASS] test_CompoundTradingFees() (gas: 296645)
+[PASS] test_DelistedAsset_AllowsWithdrawAndWithdrawAll_BlocksNewDeposits() (gas: 583885)
+[PASS] test_DepositMultiplePartners() (gas: 376803)
+[PASS] test_EmergencyTokenRescue() (gas: 85402)
+[PASS] test_HalalRegistry_ValidationStatusAndNoDuplicateRegistration() (gas: 183538)
+[PASS] test_InitialState() (gas: 59883)
+[PASS] test_KeeperCanCompoundAndRespectsCooldown() (gas: 923126)
+[PASS] test_MitigatesFirstDepositorShareInflation_FrontRunDonation() (gas: 661769)
+[PASS] test_MitigatesPreDepositDonation_AndRevertsOnZeroShares() (gas: 416919)
+[PASS] test_MusyarakahDeposit_Success() (gas: 258746)
+[PASS] test_PartialWithdrawal() (gas: 292947)
+[PASS] test_PartialWithdrawal_ProportionalPrincipalAndYield() (gas: 361899)
+[PASS] test_PauseBlocksDeposits() (gas: 301401)
+[PASS] test_RevertIf_ConfigureNonHalalVaultAsset() (gas: 43309)
+[PASS] test_RevertIf_ConstructorZeroAddress() (gas: 1238983)
+[PASS] test_RevertIf_DepositNonHalalToken() (gas: 167547)
+[PASS] test_RevertIf_DepositZeroAmount() (gas: 49885)
+[PASS] test_RevertIf_NonOwnerConfiguresRegistry() (gas: 39205)
+[PASS] test_RevertIf_RescueActiveLiquidity() (gas: 210139)
+[PASS] test_RevertIf_RescueDelistedAssetWithActiveShares() (gas: 451824)
+[PASS] test_RevertIf_SwapDeadlineExpired() (gas: 96551)
+[PASS] test_RevertIf_SwapIdenticalTokens() (gas: 43362)
+[PASS] test_RevertIf_SwapNonHalalToken() (gas: 170901)
+[PASS] test_RevertIf_SwapSlippageExceeded() (gas: 210626)
+[PASS] test_RevertIf_UnauthorizedCallsCompound() (gas: 262025)
+[PASS] test_RevertIf_WithdrawExceedsBalance() (gas: 224447)
+[PASS] test_SetCompoundCooldown_AndValidation() (gas: 104761)
+[PASS] test_SetKeeper_RevertIfZeroAddress() (gas: 34530)
+[PASS] test_ShariahRegistryScreening() (gas: 29570)
+[PASS] test_ShariahSpotSwapAndDeposit_Success() (gas: 351434)
+[PASS] test_SwapAndDeposit_ExactDeadlineSucceeds() (gas: 319260)
+[PASS] test_TradingFeeAccrualAndProRataDistribution() (gas: 650959)
+[PASS] test_VaultAssetsList_DisableRemovesAndReenableNoDuplicates() (gas: 614098)
+[PASS] test_WithdrawAll_Success() (gas: 266124)
+Suite result: ok. 37 passed; 0 failed; 0 skipped
 ```
 
 ---
@@ -212,7 +228,7 @@ shariah-defi-yield-saver-poc/
 │   │       ├── ISwapRouter.sol       # Uniswap V3 spot exchange interface
 │   │       └── IShariahYieldVault.sol# Vault interface & events
 │   ├── test/
-│   │   ├── ShariahYieldVault.t.sol   # 20 Comprehensive Unit & Fuzz tests
+│   │   ├── ShariahYieldVault.t.sol   # 37 Comprehensive Unit & Fuzz tests
 │   │   └── mocks/                    # Mock ERC20, Mock LiquidityManager, Mock SwapRouter
 │   ├── script/
 │   │   └── Deploy.s.sol              # Foundry deployment script

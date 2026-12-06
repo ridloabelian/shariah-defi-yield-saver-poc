@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
-import {IShariahRegistry} from "./interfaces/IShariahRegistry.sol";
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
+import { IShariahRegistry } from "./interfaces/IShariahRegistry.sol";
 
 /**
  * @title HalalAssetRegistry
@@ -19,10 +19,12 @@ import {IShariahRegistry} from "./interfaces/IShariahRegistry.sol";
  */
 contract HalalAssetRegistry is IShariahRegistry, Ownable {
     mapping(address => AssetMetadata) private _assets;
+    mapping(address => bool) private _isRegistered;
     address[] public registeredAssets;
 
     error ZeroAddress();
-    error AssetAlreadyRegistered(address asset);
+    error EmptySymbol();
+    error EmptyFatwaReference();
 
     constructor(address initialOwner) Ownable(initialOwner) {
         if (initialOwner == address(0)) revert ZeroAddress();
@@ -42,8 +44,11 @@ contract HalalAssetRegistry is IShariahRegistry, Ownable {
         string calldata fatwaReference
     ) external onlyOwner {
         if (asset == address(0)) revert ZeroAddress();
+        if (bytes(symbol).length == 0) revert EmptySymbol();
+        if (bytes(fatwaReference).length == 0) revert EmptyFatwaReference();
 
-        if (_assets[asset].approvalTimestamp == 0) {
+        if (!_isRegistered[asset]) {
+            _isRegistered[asset] = true;
             registeredAssets.push(asset);
         }
 
@@ -71,6 +76,17 @@ contract HalalAssetRegistry is IShariahRegistry, Ownable {
      */
     function getAssetMetadata(address asset) external view override returns (AssetMetadata memory) {
         return _assets[asset];
+    }
+
+    /**
+     * @notice Returns the Shariah screening status (Unreviewed, Halal, or Haram) of an asset.
+     * @param asset Token address
+     */
+    function getScreeningStatus(address asset) external view override returns (ScreeningStatus) {
+        if (!_isRegistered[asset]) {
+            return ScreeningStatus.Unreviewed;
+        }
+        return _assets[asset].isHalal ? ScreeningStatus.Halal : ScreeningStatus.Haram;
     }
 
     /**
